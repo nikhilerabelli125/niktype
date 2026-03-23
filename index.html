@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NikType — Medical Typing Test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+/* ── CSS VARIABLES ── */
+:root {
+  --bg: #0d0e12;
+  --surface: #12141c;
+  --border: #1c1f2e;
+  --muted: #252840;
+  --text-dim: #3a4060;
+  --text-mid: #7a85a8;
+  --text: #c8d0ed;
+  --accent: #00e887;
+  --accent-dim: #00a85e;
+  --error: #ff4d6d;
+  --warn: #ffd166;
+}
+
+/* ── RESET & BASE ── */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'JetBrains Mono', monospace;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  overflow-x: hidden;
+}
+
+/* Scanline overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 232, 135, 0.015) 2px,
+    rgba(0, 232, 135, 0.015) 4px
+  );
+}
+
+/* ── LAYOUT ── */
+.container {
+  width: 100%;
+  max-width: 900px;
+  padding: 0 24px;
+}
+
+/* ── HEADER ── */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 28px 0 20px;
+  width: 100%;
+}
+
+.logo {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  user-select: none;
+}
+
+.logo-nik { color: var(--accent); }
+.logo-type { color: var(--text-mid); }
+
+.logo-dot {
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+  border-radius: 50%;
+  margin-left: 6px;
+  animation: pulse-dot 1.8s ease-in-out infinite;
+  box-shadow: 0 0 6px var(--accent);
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+
+.pb-display {
+  font-size: 0.75rem;
+  color: var(--text-mid);
+  text-align: right;
+  user-select: none;
+}
+
+.pb-display strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ── TOOLBAR ── */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.toolbar-label {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-mid);
+  min-width: 70px;
+  user-select: none;
+}
+
+.pill-group {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.pill-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  margin: 0 4px;
+}
+
+.pill {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  padding: 5px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-mid);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.pill:hover {
+  border-color: var(--text-mid);
+  color: var(--text);
+}
+
+.pill.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(0, 232, 135, 0.08);
+}
+
+/* ── CAPS LOCK WARNING ── */
+.caps-warn {
+  display: none;
+  text-align: center;
+  padding: 8px;
+  font-size: 0.75rem;
+  color: var(--warn);
+  background: rgba(255, 209, 102, 0.08);
+  border: 1px solid rgba(255, 209, 102, 0.2);
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.caps-warn.show { display: block; }
+
+/* ── LIVE STATS ── */
+.live-stats {
+  display: flex;
+  gap: 28px;
+  padding: 10px 0;
+  margin-bottom: 4px;
+  user-select: none;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.stat-label {
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-mid);
+}
+
+.stat-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1.2;
+}
+
+.stat-value.timer-warn { color: var(--error); }
+
+/* ── TYPING AREA ── */
+.typing-area {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 24px;
+  cursor: text;
+  margin-bottom: 12px;
+}
+
+.words-wrapper {
+  height: 147px;
+  overflow: hidden;
+  position: relative;
+}
+
+.words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  position: relative;
+  top: 0;
+  transition: top 0.18s ease;
+}
+
+.word {
+  display: inline-flex;
+  position: relative;
+  font-size: 1.35rem;
+  line-height: 1.8;
+}
+
+.word.incorrect-word {
+  border-bottom: 2px solid var(--error);
+  padding-bottom: 1px;
+}
+
+.letter {
+  color: var(--text-dim);
+  transition: color 0.05s;
+  position: relative;
+}
+
+.letter.correct { color: var(--accent); }
+.letter.incorrect {
+  color: var(--error);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.letter.extra {
+  color: var(--error);
+  opacity: 0.7;
+}
+
+/* Cursor */
+.cursor {
+  position: absolute;
+  width: 2px;
+  height: 1.5rem;
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(0, 232, 135, 0.5);
+  border-radius: 1px;
+  animation: blink-cursor 1s step-end infinite;
+  transition: left 0.08s ease, top 0.08s ease;
+  z-index: 10;
+  pointer-events: none;
+}
+
+@keyframes blink-cursor {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.cursor.typing { animation: none; opacity: 1; }
+
+#hidden-input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* ── RESTART HINT ── */
+.restart-hint {
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  padding: 8px 0 20px;
+  user-select: none;
+}
+
+.key-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  background: var(--muted);
+  border-radius: 4px;
+  font-size: 0.65rem;
+  color: var(--text-mid);
+  margin: 0 2px;
+}
+
+/* ── RESULTS SCREEN ── */
+.results {
+  display: none;
+  animation: fade-in 0.4s ease;
+}
+
+.results.show { display: block; }
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.results-top {
+  display: flex;
+  gap: 48px;
+  align-items: flex-start;
+  margin-bottom: 32px;
+}
+
+.big-wpm {
+  flex-shrink: 0;
+}
+
+.big-wpm-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-mid);
+  margin-bottom: 4px;
+}
+
+.big-wpm-value {
+  font-size: 5rem;
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1;
+  text-shadow: 0 0 30px rgba(0, 232, 135, 0.25);
+  position: relative;
+}
+
+.new-best-badge {
+  display: none;
+  font-size: 0.7rem;
+  color: var(--accent);
+  background: rgba(0, 232, 135, 0.1);
+  border: 1px solid var(--accent);
+  padding: 3px 10px;
+  border-radius: 20px;
+  margin-top: 6px;
+  animation: badge-pop 0.4s ease;
+}
+
+.new-best-badge.show { display: inline-block; }
+
+@keyframes badge-pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.1); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.big-wpm-raw {
+  font-size: 0.75rem;
+  color: var(--text-mid);
+  margin-top: 8px;
+}
+
+.result-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.result-stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.result-stat-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-mid);
+}
+
+.result-stat-value {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Chart */
+.chart-section {
+  margin-bottom: 28px;
+}
+
+.section-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-mid);
+  margin-bottom: 12px;
+}
+
+.chart-container {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  height: 200px;
+}
+
+/* Category breakdown */
+.category-section { margin-bottom: 28px; }
+
+.cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cat-chip {
+  font-size: 0.7rem;
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-mid);
+}
+
+.cat-chip.worst {
+  border-color: var(--error);
+  color: var(--error);
+  background: rgba(255, 77, 109, 0.08);
+}
+
+/* Action buttons */
+.result-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 8px;
+  padding-bottom: 40px;
+}
+
+.btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  padding: 10px 24px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-mid);
+}
+
+.btn:hover {
+  border-color: var(--text-mid);
+  color: var(--text);
+}
+
+.btn-primary {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn-primary:hover {
+  background: rgba(0, 232, 135, 0.1);
+}
+
+/* ── FOCUS OVERLAY ── */
+.typing-area.blur .words-wrapper { filter: blur(4px); opacity: 0.5; transition: all 0.2s; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="logo">
+      <span class="logo-nik">Nik</span><span class="logo-type">Type</span>
+      <span class="logo-dot"></span>
+    </div>
+    <div class="pb-display">
+      personal best / <strong id="pb-value">--</strong>
+    </div>
+  </div>
+
+  <!-- TOOLBAR -->
+  <div class="toolbar" id="toolbar">
+    <div class="toolbar-row">
+      <span class="toolbar-label">difficulty</span>
+      <div class="pill-group" data-group="difficulty">
+        <button class="pill active" data-val="ms1">MS1</button>
+        <button class="pill" data-val="ms3">MS3</button>
+        <button class="pill" data-val="attending">Attending</button>
+      </div>
+    </div>
+    <div class="toolbar-row">
+      <span class="toolbar-label">mode</span>
+      <div class="pill-group" data-group="mode">
+        <button class="pill" data-val="15">15s</button>
+        <button class="pill active" data-val="30">30s</button>
+        <button class="pill" data-val="60">60s</button>
+        <span class="pill-sep"></span>
+        <button class="pill" data-val="25w">25 words</button>
+        <button class="pill" data-val="50w">50 words</button>
+      </div>
+    </div>
+    <div class="toolbar-row">
+      <span class="toolbar-label">category</span>
+      <div class="pill-group" data-group="category">
+        <button class="pill active" data-val="all">All</button>
+        <button class="pill" data-val="drugs">Drugs</button>
+        <button class="pill" data-val="conditions">Conditions</button>
+        <button class="pill" data-val="anatomy">Anatomy</button>
+        <button class="pill" data-val="imaging">Imaging</button>
+        <button class="pill" data-val="procedures">Procedures</button>
+        <button class="pill" data-val="labs">Labs</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CAPS LOCK WARNING -->
+  <div class="caps-warn" id="caps-warn">⚠ Caps Lock is on</div>
+
+  <!-- LIVE STATS -->
+  <div class="live-stats" id="live-stats">
+    <div class="stat">
+      <span class="stat-label">wpm</span>
+      <span class="stat-value" id="live-wpm">0</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">acc</span>
+      <span class="stat-value" id="live-acc">100%</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label" id="timer-label">time</span>
+      <span class="stat-value" id="live-timer">30</span>
+    </div>
+  </div>
+
+  <!-- TYPING AREA -->
+  <div class="typing-area" id="typing-area">
+    <div class="words-wrapper">
+      <div class="words" id="words"></div>
+    </div>
+    <div class="cursor" id="cursor"></div>
+    <input type="text" id="hidden-input" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  </div>
+
+  <!-- RESTART HINT -->
+  <div class="restart-hint" id="restart-hint">
+    <span class="key-badge">tab</span> restart · <span class="key-badge">esc</span> restart
+  </div>
+
+  <!-- RESULTS SCREEN -->
+  <div class="results" id="results">
+    <div class="results-top">
+      <div class="big-wpm">
+        <div class="big-wpm-label">wpm</div>
+        <div class="big-wpm-value" id="result-wpm">0</div>
+        <div class="new-best-badge" id="new-best">✦ new best</div>
+        <div class="big-wpm-raw" id="result-raw">raw: 0 wpm</div>
+      </div>
+      <div class="result-stats">
+        <div class="result-stat">
+          <span class="result-stat-label">accuracy</span>
+          <span class="result-stat-value" id="result-acc">100%</span>
+        </div>
+        <div class="result-stat">
+          <span class="result-stat-label">consistency</span>
+          <span class="result-stat-value" id="result-consistency">100%</span>
+        </div>
+        <div class="result-stat">
+          <span class="result-stat-label">time</span>
+          <span class="result-stat-value" id="result-time">30s</span>
+        </div>
+        <div class="result-stat">
+          <span class="result-stat-label">difficulty</span>
+          <span class="result-stat-value" id="result-difficulty">MS1</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-section">
+      <div class="section-label">consistency</div>
+      <div class="chart-container">
+        <canvas id="wpm-chart"></canvas>
+      </div>
+    </div>
+
+    <div class="category-section">
+      <div class="section-label">errors by category</div>
+      <div class="cat-chips" id="cat-chips"></div>
+    </div>
+
+    <div class="result-actions">
+      <button class="btn btn-primary" id="btn-restart">↺ restart</button>
+      <button class="btn" id="btn-settings">change settings</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── WORD BANK ──
+const WORDS = [
+  // === MS1 — DRUGS ===
+  {w:"aspirin",c:"drugs",d:"ms1"},{w:"morphine",c:"drugs",d:"ms1"},{w:"penicillin",c:"drugs",d:"ms1"},{w:"insulin",c:"drugs",d:"ms1"},{w:"warfarin",c:"drugs",d:"ms1"},{w:"digoxin",c:"drugs",d:"ms1"},{w:"atropine",c:"drugs",d:"ms1"},{w:"dopamine",c:"drugs",d:"ms1"},{w:"heparin",c:"drugs",d:"ms1"},{w:"metformin",c:"drugs",d:"ms1"},
+  {w:"lisinopril",c:"drugs",d:"ms1"},{w:"atenolol",c:"drugs",d:"ms1"},{w:"amoxicillin",c:"drugs",d:"ms1"},{w:"ibuprofen",c:"drugs",d:"ms1"},{w:"prednisone",c:"drugs",d:"ms1"},{w:"furosemide",c:"drugs",d:"ms1"},{w:"omeprazole",c:"drugs",d:"ms1"},{w:"albuterol",c:"drugs",d:"ms1"},{w:"metoprolol",c:"drugs",d:"ms1"},{w:"acetaminophen",c:"drugs",d:"ms1"},
+  {w:"codeine",c:"drugs",d:"ms1"},{w:"diazepam",c:"drugs",d:"ms1"},{w:"epinephrine",c:"drugs",d:"ms1"},{w:"lidocaine",c:"drugs",d:"ms1"},{w:"naloxone",c:"drugs",d:"ms1"},{w:"nitroglycerin",c:"drugs",d:"ms1"},{w:"propranolol",c:"drugs",d:"ms1"},{w:"ranitidine",c:"drugs",d:"ms1"},{w:"simvastatin",c:"drugs",d:"ms1"},{w:"tramadol",c:"drugs",d:"ms1"},
+  {w:"gabapentin",c:"drugs",d:"ms1"},{w:"sertraline",c:"drugs",d:"ms1"},{w:"fluoxetine",c:"drugs",d:"ms1"},{w:"loratadine",c:"drugs",d:"ms1"},{w:"cetirizine",c:"drugs",d:"ms1"},
+
+  // === MS1 — CONDITIONS ===
+  {w:"asthma",c:"conditions",d:"ms1"},{w:"anemia",c:"conditions",d:"ms1"},{w:"diabetes",c:"conditions",d:"ms1"},{w:"hypertension",c:"conditions",d:"ms1"},{w:"pneumonia",c:"conditions",d:"ms1"},{w:"fracture",c:"conditions",d:"ms1"},{w:"stroke",c:"conditions",d:"ms1"},{w:"seizure",c:"conditions",d:"ms1"},{w:"sepsis",c:"conditions",d:"ms1"},{w:"fever",c:"conditions",d:"ms1"},
+  {w:"edema",c:"conditions",d:"ms1"},{w:"jaundice",c:"conditions",d:"ms1"},{w:"syncope",c:"conditions",d:"ms1"},{w:"angina",c:"conditions",d:"ms1"},{w:"eczema",c:"conditions",d:"ms1"},{w:"migraine",c:"conditions",d:"ms1"},{w:"arthritis",c:"conditions",d:"ms1"},{w:"obesity",c:"conditions",d:"ms1"},{w:"hepatitis",c:"conditions",d:"ms1"},{w:"ulcer",c:"conditions",d:"ms1"},
+  {w:"bronchitis",c:"conditions",d:"ms1"},{w:"tonsillitis",c:"conditions",d:"ms1"},{w:"influenza",c:"conditions",d:"ms1"},{w:"gastritis",c:"conditions",d:"ms1"},{w:"sinusitis",c:"conditions",d:"ms1"},{w:"otitis",c:"conditions",d:"ms1"},{w:"cystitis",c:"conditions",d:"ms1"},{w:"vertigo",c:"conditions",d:"ms1"},{w:"gout",c:"conditions",d:"ms1"},{w:"hernia",c:"conditions",d:"ms1"},
+  {w:"abscess",c:"conditions",d:"ms1"},{w:"embolism",c:"conditions",d:"ms1"},{w:"fibrosis",c:"conditions",d:"ms1"},{w:"stenosis",c:"conditions",d:"ms1"},{w:"necrosis",c:"conditions",d:"ms1"},
+
+  // === MS1 — ANATOMY ===
+  {w:"femur",c:"anatomy",d:"ms1"},{w:"sternum",c:"anatomy",d:"ms1"},{w:"trachea",c:"anatomy",d:"ms1"},{w:"aorta",c:"anatomy",d:"ms1"},{w:"kidney",c:"anatomy",d:"ms1"},{w:"liver",c:"anatomy",d:"ms1"},{w:"spleen",c:"anatomy",d:"ms1"},{w:"uterus",c:"anatomy",d:"ms1"},{w:"tibia",c:"anatomy",d:"ms1"},{w:"humerus",c:"anatomy",d:"ms1"},
+  {w:"clavicle",c:"anatomy",d:"ms1"},{w:"patella",c:"anatomy",d:"ms1"},{w:"fibula",c:"anatomy",d:"ms1"},{w:"radius",c:"anatomy",d:"ms1"},{w:"ulna",c:"anatomy",d:"ms1"},{w:"cochlea",c:"anatomy",d:"ms1"},{w:"retina",c:"anatomy",d:"ms1"},{w:"cornea",c:"anatomy",d:"ms1"},{w:"larynx",c:"anatomy",d:"ms1"},{w:"pharynx",c:"anatomy",d:"ms1"},
+  {w:"pancreas",c:"anatomy",d:"ms1"},{w:"thyroid",c:"anatomy",d:"ms1"},{w:"adrenal",c:"anatomy",d:"ms1"},{w:"bladder",c:"anatomy",d:"ms1"},{w:"bronchus",c:"anatomy",d:"ms1"},{w:"esophagus",c:"anatomy",d:"ms1"},{w:"duodenum",c:"anatomy",d:"ms1"},{w:"jejunum",c:"anatomy",d:"ms1"},{w:"ileum",c:"anatomy",d:"ms1"},{w:"cecum",c:"anatomy",d:"ms1"},
+  {w:"appendix",c:"anatomy",d:"ms1"},{w:"scapula",c:"anatomy",d:"ms1"},{w:"mandible",c:"anatomy",d:"ms1"},{w:"maxilla",c:"anatomy",d:"ms1"},{w:"pelvis",c:"anatomy",d:"ms1"},
+
+  // === MS1 — IMAGING ===
+  {w:"x-ray",c:"imaging",d:"ms1"},{w:"CT scan",c:"imaging",d:"ms1"},{w:"MRI",c:"imaging",d:"ms1"},{w:"ultrasound",c:"imaging",d:"ms1"},{w:"PET scan",c:"imaging",d:"ms1"},{w:"fluoroscopy",c:"imaging",d:"ms1"},{w:"mammogram",c:"imaging",d:"ms1"},{w:"angiogram",c:"imaging",d:"ms1"},{w:"bone scan",c:"imaging",d:"ms1"},{w:"echocardiogram",c:"imaging",d:"ms1"},
+  {w:"doppler",c:"imaging",d:"ms1"},{w:"radiograph",c:"imaging",d:"ms1"},{w:"tomography",c:"imaging",d:"ms1"},{w:"sonogram",c:"imaging",d:"ms1"},{w:"venogram",c:"imaging",d:"ms1"},{w:"myelogram",c:"imaging",d:"ms1"},{w:"arthrogram",c:"imaging",d:"ms1"},{w:"cystogram",c:"imaging",d:"ms1"},{w:"scintigraphy",c:"imaging",d:"ms1"},{w:"densitometry",c:"imaging",d:"ms1"},
+  {w:"cholangiogram",c:"imaging",d:"ms1"},{w:"barium swallow",c:"imaging",d:"ms1"},{w:"contrast study",c:"imaging",d:"ms1"},{w:"flat plate",c:"imaging",d:"ms1"},{w:"scout film",c:"imaging",d:"ms1"},{w:"portable film",c:"imaging",d:"ms1"},{w:"chest film",c:"imaging",d:"ms1"},{w:"KUB",c:"imaging",d:"ms1"},{w:"pelvic film",c:"imaging",d:"ms1"},{w:"lateral view",c:"imaging",d:"ms1"},
+
+  // === MS1 — PROCEDURES ===
+  {w:"biopsy",c:"procedures",d:"ms1"},{w:"suture",c:"procedures",d:"ms1"},{w:"intubation",c:"procedures",d:"ms1"},{w:"dialysis",c:"procedures",d:"ms1"},{w:"catheter",c:"procedures",d:"ms1"},{w:"transfusion",c:"procedures",d:"ms1"},{w:"lumbar puncture",c:"procedures",d:"ms1"},{w:"colonoscopy",c:"procedures",d:"ms1"},{w:"bronchoscopy",c:"procedures",d:"ms1"},{w:"endoscopy",c:"procedures",d:"ms1"},
+  {w:"aspiration",c:"procedures",d:"ms1"},{w:"debridement",c:"procedures",d:"ms1"},{w:"excision",c:"procedures",d:"ms1"},{w:"incision",c:"procedures",d:"ms1"},{w:"drainage",c:"procedures",d:"ms1"},{w:"irrigation",c:"procedures",d:"ms1"},{w:"cauterization",c:"procedures",d:"ms1"},{w:"splinting",c:"procedures",d:"ms1"},{w:"reduction",c:"procedures",d:"ms1"},{w:"amputation",c:"procedures",d:"ms1"},
+  {w:"tracheotomy",c:"procedures",d:"ms1"},{w:"appendectomy",c:"procedures",d:"ms1"},{w:"tonsillectomy",c:"procedures",d:"ms1"},{w:"arthroscopy",c:"procedures",d:"ms1"},{w:"cystoscopy",c:"procedures",d:"ms1"},{w:"laparotomy",c:"procedures",d:"ms1"},{w:"craniotomy",c:"procedures",d:"ms1"},{w:"thoracotomy",c:"procedures",d:"ms1"},{w:"phlebotomy",c:"procedures",d:"ms1"},{w:"vasectomy",c:"procedures",d:"ms1"},
+
+  // === MS1 — LABS ===
+  {w:"CBC",c:"labs",d:"ms1"},{w:"BMP",c:"labs",d:"ms1"},{w:"lipase",c:"labs",d:"ms1"},{w:"troponin",c:"labs",d:"ms1"},{w:"creatinine",c:"labs",d:"ms1"},{w:"hemoglobin",c:"labs",d:"ms1"},{w:"platelets",c:"labs",d:"ms1"},{w:"albumin",c:"labs",d:"ms1"},{w:"glucose",c:"labs",d:"ms1"},{w:"sodium",c:"labs",d:"ms1"},
+  {w:"potassium",c:"labs",d:"ms1"},{w:"chloride",c:"labs",d:"ms1"},{w:"bilirubin",c:"labs",d:"ms1"},{w:"INR",c:"labs",d:"ms1"},{w:"ESR",c:"labs",d:"ms1"},{w:"CRP",c:"labs",d:"ms1"},{w:"TSH",c:"labs",d:"ms1"},{w:"HbA1c",c:"labs",d:"ms1"},{w:"ferritin",c:"labs",d:"ms1"},{w:"lactate",c:"labs",d:"ms1"},
+  {w:"amylase",c:"labs",d:"ms1"},{w:"magnesium",c:"labs",d:"ms1"},{w:"phosphate",c:"labs",d:"ms1"},{w:"calcium",c:"labs",d:"ms1"},{w:"urea",c:"labs",d:"ms1"},{w:"fibrinogen",c:"labs",d:"ms1"},{w:"hematocrit",c:"labs",d:"ms1"},{w:"reticulocyte",c:"labs",d:"ms1"},{w:"prothrombin",c:"labs",d:"ms1"},{w:"transferrin",c:"labs",d:"ms1"},
+  {w:"ceruloplasmin",c:"labs",d:"ms1"},{w:"haptoglobin",c:"labs",d:"ms1"},{w:"osmolality",c:"labs",d:"ms1"},{w:"urinalysis",c:"labs",d:"ms1"},{w:"electrolytes",c:"labs",d:"ms1"},
+
+  // === MS3 — DRUGS ===
+  {w:"clopidogrel",c:"drugs",d:"ms3"},{w:"metronidazole",c:"drugs",d:"ms3"},{w:"vancomycin",c:"drugs",d:"ms3"},{w:"azithromycin",c:"drugs",d:"ms3"},{w:"fluconazole",c:"drugs",d:"ms3"},{w:"ondansetron",c:"drugs",d:"ms3"},{w:"lorazepam",c:"drugs",d:"ms3"},{w:"haloperidol",c:"drugs",d:"ms3"},{w:"clindamycin",c:"drugs",d:"ms3"},{w:"enoxaparin",c:"drugs",d:"ms3"},
+  {w:"amlodipine",c:"drugs",d:"ms3"},{w:"hydrochlorothiazide",c:"drugs",d:"ms3"},{w:"spironolactone",c:"drugs",d:"ms3"},{w:"pantoprazole",c:"drugs",d:"ms3"},{w:"ceftriaxone",c:"drugs",d:"ms3"},{w:"ciprofloxacin",c:"drugs",d:"ms3"},{w:"dexamethasone",c:"drugs",d:"ms3"},{w:"levothyroxine",c:"drugs",d:"ms3"},{w:"tamsulosin",c:"drugs",d:"ms3"},{w:"rosuvastatin",c:"drugs",d:"ms3"},
+  {w:"meropenem",c:"drugs",d:"ms3"},{w:"piperacillin",c:"drugs",d:"ms3"},{w:"tazobactam",c:"drugs",d:"ms3"},{w:"linezolid",c:"drugs",d:"ms3"},{w:"daptomycin",c:"drugs",d:"ms3"},{w:"voriconazole",c:"drugs",d:"ms3"},{w:"caspofungin",c:"drugs",d:"ms3"},{w:"milrinone",c:"drugs",d:"ms3"},{w:"amiodarone",c:"drugs",d:"ms3"},{w:"diltiazem",c:"drugs",d:"ms3"},
+  {w:"esmolol",c:"drugs",d:"ms3"},{w:"labetalol",c:"drugs",d:"ms3"},{w:"nicardipine",c:"drugs",d:"ms3"},{w:"fenoldopam",c:"drugs",d:"ms3"},{w:"bivalirudin",c:"drugs",d:"ms3"},
+
+  // === MS3 — CONDITIONS ===
+  {w:"appendicitis",c:"conditions",d:"ms3"},{w:"cholecystitis",c:"conditions",d:"ms3"},{w:"diverticulitis",c:"conditions",d:"ms3"},{w:"pyelonephritis",c:"conditions",d:"ms3"},{w:"endocarditis",c:"conditions",d:"ms3"},{w:"meningitis",c:"conditions",d:"ms3"},{w:"pancreatitis",c:"conditions",d:"ms3"},{w:"pulmonary embolism",c:"conditions",d:"ms3"},{w:"deep vein thrombosis",c:"conditions",d:"ms3"},{w:"atrial fibrillation",c:"conditions",d:"ms3"},
+  {w:"myocardial infarction",c:"conditions",d:"ms3"},{w:"heart failure",c:"conditions",d:"ms3"},{w:"COPD",c:"conditions",d:"ms3"},{w:"Crohn's disease",c:"conditions",d:"ms3"},{w:"ulcerative colitis",c:"conditions",d:"ms3"},{w:"hypothyroidism",c:"conditions",d:"ms3"},{w:"hyperthyroidism",c:"conditions",d:"ms3"},{w:"nephrolithiasis",c:"conditions",d:"ms3"},{w:"cellulitis",c:"conditions",d:"ms3"},{w:"osteomyelitis",c:"conditions",d:"ms3"},
+  {w:"rhabdomyolysis",c:"conditions",d:"ms3"},{w:"compartment syndrome",c:"conditions",d:"ms3"},{w:"toxic megacolon",c:"conditions",d:"ms3"},{w:"bowel obstruction",c:"conditions",d:"ms3"},{w:"intussusception",c:"conditions",d:"ms3"},{w:"volvulus",c:"conditions",d:"ms3"},{w:"peritonitis",c:"conditions",d:"ms3"},{w:"pneumothorax",c:"conditions",d:"ms3"},{w:"hemothorax",c:"conditions",d:"ms3"},{w:"cardiac tamponade",c:"conditions",d:"ms3"},
+  {w:"aortic dissection",c:"conditions",d:"ms3"},{w:"subarachnoid hemorrhage",c:"conditions",d:"ms3"},{w:"epidural hematoma",c:"conditions",d:"ms3"},{w:"subdural hematoma",c:"conditions",d:"ms3"},{w:"status epilepticus",c:"conditions",d:"ms3"},
+
+  // === MS3 — ANATOMY ===
+  {w:"gastrocnemius",c:"anatomy",d:"ms3"},{w:"brachioradialis",c:"anatomy",d:"ms3"},{w:"sternocleidomastoid",c:"anatomy",d:"ms3"},{w:"iliopsoas",c:"anatomy",d:"ms3"},{w:"deltoid",c:"anatomy",d:"ms3"},{w:"trapezius",c:"anatomy",d:"ms3"},{w:"diaphragm",c:"anatomy",d:"ms3"},{w:"pericardium",c:"anatomy",d:"ms3"},{w:"pleura",c:"anatomy",d:"ms3"},{w:"peritoneum",c:"anatomy",d:"ms3"},
+  {w:"hypothalamus",c:"anatomy",d:"ms3"},{w:"cerebellum",c:"anatomy",d:"ms3"},{w:"hippocampus",c:"anatomy",d:"ms3"},{w:"amygdala",c:"anatomy",d:"ms3"},{w:"caudate nucleus",c:"anatomy",d:"ms3"},{w:"basilar artery",c:"anatomy",d:"ms3"},{w:"saphenous vein",c:"anatomy",d:"ms3"},{w:"brachial plexus",c:"anatomy",d:"ms3"},{w:"sciatic nerve",c:"anatomy",d:"ms3"},{w:"pudendal nerve",c:"anatomy",d:"ms3"},
+  {w:"obturator nerve",c:"anatomy",d:"ms3"},{w:"femoral nerve",c:"anatomy",d:"ms3"},{w:"tibial nerve",c:"anatomy",d:"ms3"},{w:"median nerve",c:"anatomy",d:"ms3"},{w:"ulnar nerve",c:"anatomy",d:"ms3"},{w:"radial nerve",c:"anatomy",d:"ms3"},{w:"phrenic nerve",c:"anatomy",d:"ms3"},{w:"vagus nerve",c:"anatomy",d:"ms3"},{w:"recurrent laryngeal",c:"anatomy",d:"ms3"},{w:"thoracodorsal",c:"anatomy",d:"ms3"},
+  {w:"subscapularis",c:"anatomy",d:"ms3"},{w:"supraspinatus",c:"anatomy",d:"ms3"},{w:"infraspinatus",c:"anatomy",d:"ms3"},{w:"teres minor",c:"anatomy",d:"ms3"},{w:"latissimus dorsi",c:"anatomy",d:"ms3"},
+
+  // === MS3 — IMAGING ===
+  {w:"T1-weighted",c:"imaging",d:"ms3"},{w:"T2-weighted",c:"imaging",d:"ms3"},{w:"FLAIR sequence",c:"imaging",d:"ms3"},{w:"diffusion weighted",c:"imaging",d:"ms3"},{w:"contrast enhancement",c:"imaging",d:"ms3"},{w:"ground-glass opacity",c:"imaging",d:"ms3"},{w:"air bronchogram",c:"imaging",d:"ms3"},{w:"consolidation",c:"imaging",d:"ms3"},{w:"pleural effusion",c:"imaging",d:"ms3"},{w:"pneumothorax",c:"imaging",d:"ms3"},
+  {w:"cardiomegaly",c:"imaging",d:"ms3"},{w:"pulmonary edema",c:"imaging",d:"ms3"},{w:"lytic lesion",c:"imaging",d:"ms3"},{w:"sclerotic lesion",c:"imaging",d:"ms3"},{w:"Kerley B lines",c:"imaging",d:"ms3"},
+  {w:"mediastinal shift",c:"imaging",d:"ms3"},{w:"hilar lymphadenopathy",c:"imaging",d:"ms3"},{w:"reticular pattern",c:"imaging",d:"ms3"},{w:"honeycombing",c:"imaging",d:"ms3"},{w:"tree-in-bud",c:"imaging",d:"ms3"},{w:"crazy paving",c:"imaging",d:"ms3"},{w:"halo sign",c:"imaging",d:"ms3"},{w:"air crescent sign",c:"imaging",d:"ms3"},{w:"Hampton hump",c:"imaging",d:"ms3"},{w:"Westermark sign",c:"imaging",d:"ms3"},
+  {w:"sail sign",c:"imaging",d:"ms3"},{w:"steeple sign",c:"imaging",d:"ms3"},{w:"thumbprint sign",c:"imaging",d:"ms3"},{w:"double bubble sign",c:"imaging",d:"ms3"},{w:"string sign",c:"imaging",d:"ms3"},
+
+  // === MS3 — PROCEDURES ===
+  {w:"thoracentesis",c:"procedures",d:"ms3"},{w:"paracentesis",c:"procedures",d:"ms3"},{w:"arterial line",c:"procedures",d:"ms3"},{w:"central venous catheter",c:"procedures",d:"ms3"},{w:"chest tube",c:"procedures",d:"ms3"},{w:"pericardiocentesis",c:"procedures",d:"ms3"},{w:"cardioversion",c:"procedures",d:"ms3"},{w:"defibrillation",c:"procedures",d:"ms3"},{w:"cricothyrotomy",c:"procedures",d:"ms3"},{w:"esophagogastroduodenoscopy",c:"procedures",d:"ms3"},
+  {w:"laparoscopy",c:"procedures",d:"ms3"},{w:"thoracoscopy",c:"procedures",d:"ms3"},{w:"tracheostomy",c:"procedures",d:"ms3"},{w:"hemodialysis",c:"procedures",d:"ms3"},{w:"peritoneal dialysis",c:"procedures",d:"ms3"},
+  {w:"sigmoidoscopy",c:"procedures",d:"ms3"},{w:"cholecystectomy",c:"procedures",d:"ms3"},{w:"nephrectomy",c:"procedures",d:"ms3"},{w:"splenectomy",c:"procedures",d:"ms3"},{w:"gastrectomy",c:"procedures",d:"ms3"},{w:"colectomy",c:"procedures",d:"ms3"},{w:"mastectomy",c:"procedures",d:"ms3"},{w:"thyroidectomy",c:"procedures",d:"ms3"},{w:"laminectomy",c:"procedures",d:"ms3"},{w:"fasciotomy",c:"procedures",d:"ms3"},
+  {w:"arthrocentesis",c:"procedures",d:"ms3"},{w:"amniocentesis",c:"procedures",d:"ms3"},{w:"cordocentesis",c:"procedures",d:"ms3"},{w:"thoracostomy",c:"procedures",d:"ms3"},{w:"embolectomy",c:"procedures",d:"ms3"},
+
+  // === MS3 — LABS ===
+  {w:"proBNP",c:"labs",d:"ms3"},{w:"D-dimer",c:"labs",d:"ms3"},{w:"procalcitonin",c:"labs",d:"ms3"},{w:"complement C3",c:"labs",d:"ms3"},{w:"complement C4",c:"labs",d:"ms3"},{w:"anti-dsDNA",c:"labs",d:"ms3"},{w:"ANCA",c:"labs",d:"ms3"},{w:"ANA",c:"labs",d:"ms3"},{w:"rheumatoid factor",c:"labs",d:"ms3"},{w:"urine culture",c:"labs",d:"ms3"},
+  {w:"blood culture",c:"labs",d:"ms3"},{w:"cerebrospinal fluid",c:"labs",d:"ms3"},{w:"arterial blood gas",c:"labs",d:"ms3"},{w:"peak flow",c:"labs",d:"ms3"},{w:"spirometry",c:"labs",d:"ms3"},{w:"cortisol",c:"labs",d:"ms3"},{w:"ACTH",c:"labs",d:"ms3"},{w:"aldosterone",c:"labs",d:"ms3"},{w:"renin",c:"labs",d:"ms3"},
+  {w:"anti-CCP",c:"labs",d:"ms3"},{w:"cryoglobulins",c:"labs",d:"ms3"},{w:"serum osmolality",c:"labs",d:"ms3"},{w:"urine osmolality",c:"labs",d:"ms3"},{w:"free T4",c:"labs",d:"ms3"},{w:"free T3",c:"labs",d:"ms3"},{w:"prolactin",c:"labs",d:"ms3"},{w:"growth hormone",c:"labs",d:"ms3"},{w:"testosterone",c:"labs",d:"ms3"},{w:"estradiol",c:"labs",d:"ms3"},
+  {w:"progesterone",c:"labs",d:"ms3"},{w:"beta-hCG",c:"labs",d:"ms3"},{w:"fecal occult blood",c:"labs",d:"ms3"},{w:"fecal calprotectin",c:"labs",d:"ms3"},{w:"homocysteine",c:"labs",d:"ms3"},{w:"methylmalonic acid",c:"labs",d:"ms3"},
+
+  // === ATTENDING — DRUGS ===
+  {w:"tacrolimus",c:"drugs",d:"attending"},{w:"mycophenolate mofetil",c:"drugs",d:"attending"},{w:"cyclophosphamide",c:"drugs",d:"attending"},{w:"rituximab",c:"drugs",d:"attending"},{w:"adalimumab",c:"drugs",d:"attending"},{w:"infliximab",c:"drugs",d:"attending"},{w:"bevacizumab",c:"drugs",d:"attending"},{w:"trastuzumab",c:"drugs",d:"attending"},{w:"nivolumab",c:"drugs",d:"attending"},{w:"pembrolizumab",c:"drugs",d:"attending"},
+  {w:"eculizumab",c:"drugs",d:"attending"},{w:"ticagrelor",c:"drugs",d:"attending"},{w:"apixaban",c:"drugs",d:"attending"},{w:"rivaroxaban",c:"drugs",d:"attending"},{w:"dabigatran",c:"drugs",d:"attending"},{w:"phenylephrine",c:"drugs",d:"attending"},{w:"norepinephrine",c:"drugs",d:"attending"},{w:"vasopressin",c:"drugs",d:"attending"},{w:"dexmedetomidine",c:"drugs",d:"attending"},{w:"propofol",c:"drugs",d:"attending"},
+  {w:"alemtuzumab",c:"drugs",d:"attending"},{w:"bortezomib",c:"drugs",d:"attending"},{w:"carfilzomib",c:"drugs",d:"attending"},{w:"lenalidomide",c:"drugs",d:"attending"},{w:"pomalidomide",c:"drugs",d:"attending"},{w:"ibrutinib",c:"drugs",d:"attending"},{w:"venetoclax",c:"drugs",d:"attending"},{w:"ruxolitinib",c:"drugs",d:"attending"},{w:"imatinib",c:"drugs",d:"attending"},{w:"osimertinib",c:"drugs",d:"attending"},
+  {w:"crizotinib",c:"drugs",d:"attending"},{w:"dabrafenib",c:"drugs",d:"attending"},{w:"trametinib",c:"drugs",d:"attending"},{w:"ipilimumab",c:"drugs",d:"attending"},{w:"atezolizumab",c:"drugs",d:"attending"},
+
+  // === ATTENDING — CONDITIONS ===
+  {w:"Kounis syndrome",c:"conditions",d:"attending"},{w:"Takotsubo cardiomyopathy",c:"conditions",d:"attending"},{w:"antiphospholipid syndrome",c:"conditions",d:"attending"},{w:"hemophagocytic lymphohistiocytosis",c:"conditions",d:"attending"},{w:"thrombotic thrombocytopenic purpura",c:"conditions",d:"attending"},{w:"disseminated intravascular coagulation",c:"conditions",d:"attending"},{w:"autoimmune hepatitis",c:"conditions",d:"attending"},{w:"primary sclerosing cholangitis",c:"conditions",d:"attending"},{w:"primary biliary cholangitis",c:"conditions",d:"attending"},{w:"neuromyelitis optica",c:"conditions",d:"attending"},
+  {w:"Guillain-Barre syndrome",c:"conditions",d:"attending"},{w:"myasthenia gravis",c:"conditions",d:"attending"},{w:"Lambert-Eaton syndrome",c:"conditions",d:"attending"},{w:"paraneoplastic syndrome",c:"conditions",d:"attending"},{w:"hepatic encephalopathy",c:"conditions",d:"attending"},{w:"hypertensive encephalopathy",c:"conditions",d:"attending"},{w:"posterior reversible encephalopathy",c:"conditions",d:"attending"},{w:"acute respiratory distress syndrome",c:"conditions",d:"attending"},{w:"systemic lupus erythematosus",c:"conditions",d:"attending"},{w:"sarcoidosis",c:"conditions",d:"attending"},
+  {w:"granulomatosis with polyangiitis",c:"conditions",d:"attending"},{w:"microscopic polyangiitis",c:"conditions",d:"attending"},{w:"eosinophilic granulomatosis",c:"conditions",d:"attending"},{w:"immunoglobulin A nephropathy",c:"conditions",d:"attending"},{w:"membranous nephropathy",c:"conditions",d:"attending"},{w:"focal segmental glomerulosclerosis",c:"conditions",d:"attending"},{w:"minimal change disease",c:"conditions",d:"attending"},{w:"rapidly progressive glomerulonephritis",c:"conditions",d:"attending"},{w:"hemolytic uremic syndrome",c:"conditions",d:"attending"},{w:"cryoglobulinemic vasculitis",c:"conditions",d:"attending"},
+  {w:"polyarteritis nodosa",c:"conditions",d:"attending"},{w:"Behcet disease",c:"conditions",d:"attending"},{w:"amyloidosis",c:"conditions",d:"attending"},{w:"Castleman disease",c:"conditions",d:"attending"},{w:"myelodysplastic syndrome",c:"conditions",d:"attending"},
+
+  // === ATTENDING — ANATOMY ===
+  {w:"atrioventricular node",c:"anatomy",d:"attending"},{w:"sinoatrial node",c:"anatomy",d:"attending"},{w:"bundle of His",c:"anatomy",d:"attending"},{w:"Purkinje fibers",c:"anatomy",d:"attending"},{w:"interventricular septum",c:"anatomy",d:"attending"},{w:"papillary muscle",c:"anatomy",d:"attending"},{w:"chordae tendineae",c:"anatomy",d:"attending"},{w:"zona glomerulosa",c:"anatomy",d:"attending"},{w:"zona fasciculata",c:"anatomy",d:"attending"},{w:"zona reticularis",c:"anatomy",d:"attending"},
+  {w:"loop of Henle",c:"anatomy",d:"attending"},{w:"juxtaglomerular apparatus",c:"anatomy",d:"attending"},{w:"macula densa",c:"anatomy",d:"attending"},{w:"Bowman's capsule",c:"anatomy",d:"attending"},{w:"circle of Willis",c:"anatomy",d:"attending"},{w:"lenticulostriate arteries",c:"anatomy",d:"attending"},{w:"anterior communicating artery",c:"anatomy",d:"attending"},{w:"posterior communicating artery",c:"anatomy",d:"attending"},{w:"ansa cervicalis",c:"anatomy",d:"attending"},{w:"thoracic duct",c:"anatomy",d:"attending"},
+  {w:"cisterna chyli",c:"anatomy",d:"attending"},{w:"foramen ovale",c:"anatomy",d:"attending"},{w:"foramen magnum",c:"anatomy",d:"attending"},{w:"cavernous sinus",c:"anatomy",d:"attending"},{w:"superior sagittal sinus",c:"anatomy",d:"attending"},{w:"transverse sinus",c:"anatomy",d:"attending"},{w:"sigmoid sinus",c:"anatomy",d:"attending"},{w:"internal jugular vein",c:"anatomy",d:"attending"},{w:"subclavian artery",c:"anatomy",d:"attending"},{w:"celiac trunk",c:"anatomy",d:"attending"},
+  {w:"superior mesenteric artery",c:"anatomy",d:"attending"},{w:"inferior mesenteric artery",c:"anatomy",d:"attending"},{w:"renal hilum",c:"anatomy",d:"attending"},{w:"hepatic portal vein",c:"anatomy",d:"attending"},{w:"ductus arteriosus",c:"anatomy",d:"attending"},
+
+  // === ATTENDING — IMAGING ===
+  {w:"leptomeningeal enhancement",c:"imaging",d:"attending"},{w:"pachymeningeal enhancement",c:"imaging",d:"attending"},{w:"restricted diffusion",c:"imaging",d:"attending"},{w:"susceptibility weighted imaging",c:"imaging",d:"attending"},{w:"dynamic contrast enhanced",c:"imaging",d:"attending"},{w:"hepatobiliary phase",c:"imaging",d:"attending"},{w:"arterial phase enhancement",c:"imaging",d:"attending"},{w:"washout appearance",c:"imaging",d:"attending"},{w:"pseudocapsule",c:"imaging",d:"attending"},{w:"peritumoral edema",c:"imaging",d:"attending"},
+  {w:"diffusion tensor imaging",c:"imaging",d:"attending"},{w:"magnetic resonance spectroscopy",c:"imaging",d:"attending"},{w:"fluorodeoxyglucose avid",c:"imaging",d:"attending"},{w:"standardized uptake value",c:"imaging",d:"attending"},{w:"hepatic arterial phase",c:"imaging",d:"attending"},
+  {w:"portal venous phase",c:"imaging",d:"attending"},{w:"delayed phase imaging",c:"imaging",d:"attending"},{w:"apparent diffusion coefficient",c:"imaging",d:"attending"},{w:"perfusion weighted imaging",c:"imaging",d:"attending"},{w:"time of flight angiography",c:"imaging",d:"attending"},{w:"phase contrast imaging",c:"imaging",d:"attending"},{w:"chemical shift imaging",c:"imaging",d:"attending"},{w:"proton density weighted",c:"imaging",d:"attending"},{w:"short tau inversion recovery",c:"imaging",d:"attending"},{w:"double inversion recovery",c:"imaging",d:"attending"},
+  {w:"maximum intensity projection",c:"imaging",d:"attending"},{w:"multiplanar reconstruction",c:"imaging",d:"attending"},{w:"volume rendering technique",c:"imaging",d:"attending"},{w:"virtual bronchoscopy",c:"imaging",d:"attending"},{w:"CT colonography",c:"imaging",d:"attending"},
+
+  // === ATTENDING — PROCEDURES ===
+  {w:"extracorporeal membrane oxygenation",c:"procedures",d:"attending"},{w:"intra-aortic balloon pump",c:"procedures",d:"attending"},{w:"ventricular assist device",c:"procedures",d:"attending"},{w:"transcatheter aortic valve replacement",c:"procedures",d:"attending"},{w:"percutaneous coronary intervention",c:"procedures",d:"attending"},{w:"radiofrequency ablation",c:"procedures",d:"attending"},{w:"cryoablation",c:"procedures",d:"attending"},{w:"electrophysiology study",c:"procedures",d:"attending"},{w:"Swan-Ganz catheterization",c:"procedures",d:"attending"},{w:"intracranial pressure monitoring",c:"procedures",d:"attending"},
+  {w:"ventriculostomy",c:"procedures",d:"attending"},{w:"stereotactic biopsy",c:"procedures",d:"attending"},{w:"pleurodesis",c:"procedures",d:"attending"},{w:"thoracic epidural",c:"procedures",d:"attending"},{w:"transesophageal echocardiogram",c:"procedures",d:"attending"},
+  {w:"endovascular coiling",c:"procedures",d:"attending"},{w:"carotid endarterectomy",c:"procedures",d:"attending"},{w:"coronary artery bypass grafting",c:"procedures",d:"attending"},{w:"mitral valve repair",c:"procedures",d:"attending"},{w:"aortic root replacement",c:"procedures",d:"attending"},{w:"Whipple procedure",c:"procedures",d:"attending"},{w:"Roux-en-Y gastric bypass",c:"procedures",d:"attending"},{w:"total parenteral nutrition",c:"procedures",d:"attending"},{w:"continuous renal replacement therapy",c:"procedures",d:"attending"},{w:"therapeutic hypothermia",c:"procedures",d:"attending"},
+  {w:"targeted temperature management",c:"procedures",d:"attending"},{w:"mechanical thrombectomy",c:"procedures",d:"attending"},{w:"decompressive craniectomy",c:"procedures",d:"attending"},{w:"awake craniotomy",c:"procedures",d:"attending"},{w:"deep brain stimulation",c:"procedures",d:"attending"},
+
+  // === ATTENDING — LABS ===
+  {w:"serum protein electrophoresis",c:"labs",d:"attending"},{w:"immunofixation electrophoresis",c:"labs",d:"attending"},{w:"flow cytometry",c:"labs",d:"attending"},{w:"lymphocyte subset panel",c:"labs",d:"attending"},{w:"JAK2 mutation",c:"labs",d:"attending"},{w:"BCR-ABL fusion",c:"labs",d:"attending"},{w:"FISH analysis",c:"labs",d:"attending"},{w:"microsatellite instability",c:"labs",d:"attending"},{w:"mismatch repair deficiency",c:"labs",d:"attending"},{w:"tumor mutational burden",c:"labs",d:"attending"},
+  {w:"liquid biopsy",c:"labs",d:"attending"},{w:"cell-free DNA",c:"labs",d:"attending"},{w:"next-generation sequencing",c:"labs",d:"attending"},{w:"thiopurine methyltransferase",c:"labs",d:"attending"},{w:"glucose-6-phosphate dehydrogenase",c:"labs",d:"attending"},
+  {w:"von Willebrand factor",c:"labs",d:"attending"},{w:"antithrombin III",c:"labs",d:"attending"},{w:"protein C activity",c:"labs",d:"attending"},{w:"protein S activity",c:"labs",d:"attending"},{w:"factor V Leiden",c:"labs",d:"attending"},{w:"prothrombin gene mutation",c:"labs",d:"attending"},{w:"lupus anticoagulant",c:"labs",d:"attending"},{w:"anticardiolipin antibody",c:"labs",d:"attending"},{w:"beta-2 glycoprotein",c:"labs",d:"attending"},{w:"direct antiglobulin test",c:"labs",d:"attending"},
+  {w:"indirect antiglobulin test",c:"labs",d:"attending"},{w:"cold agglutinin titer",c:"labs",d:"attending"},{w:"peripheral blood smear",c:"labs",d:"attending"},{w:"bone marrow biopsy",c:"labs",d:"attending"},{w:"cytogenetic analysis",c:"labs",d:"attending"}
+];
+
+// ── STATE ──
+let settings = { difficulty: 'ms1', mode: '30', category: 'all' };
+let state = {
+  started: false,
+  ended: false,
+  currentWordIndex: 0,
+  words: [],           // array of { word, category, difficulty, input, correct }
+  correctChars: 0,
+  totalChars: 0,
+  totalKeystrokes: 0,
+  correctKeystrokes: 0,
+  wpmSamples: [],
+  startTime: null,
+  timerInterval: null,
+  wpmInterval: null,
+  timeLeft: 30,
+  categoryErrors: { drugs: 0, conditions: 0, anatomy: 0, imaging: 0, procedures: 0, labs: 0 },
+  lineHeight: 0,
+  firstLineTop: 0,
+  scrollOffset: 0
+};
+
+// ── DOM REFS ──
+const $words = document.getElementById('words');
+const $input = document.getElementById('hidden-input');
+const $typingArea = document.getElementById('typing-area');
+const $cursor = document.getElementById('cursor');
+const $liveWpm = document.getElementById('live-wpm');
+const $liveAcc = document.getElementById('live-acc');
+const $liveTimer = document.getElementById('live-timer');
+const $timerLabel = document.getElementById('timer-label');
+const $capsWarn = document.getElementById('caps-warn');
+const $results = document.getElementById('results');
+const $resultWpm = document.getElementById('result-wpm');
+const $resultRaw = document.getElementById('result-raw');
+const $resultAcc = document.getElementById('result-acc');
+const $resultConsistency = document.getElementById('result-consistency');
+const $resultTime = document.getElementById('result-time');
+const $resultDifficulty = document.getElementById('result-difficulty');
+const $catChips = document.getElementById('cat-chips');
+const $newBest = document.getElementById('new-best');
+const $pbValue = document.getElementById('pb-value');
+const $liveStats = document.getElementById('live-stats');
+const $restartHint = document.getElementById('restart-hint');
+const $toolbar = document.getElementById('toolbar');
+
+let wpmChart = null;
+
+// ── TOOLBAR ──
+document.querySelectorAll('.pill-group').forEach(group => {
+  const groupName = group.dataset.group;
+  group.querySelectorAll('.pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      group.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      settings[groupName] = pill.dataset.val;
+      initGame();
+    });
+  });
+});
+
+// ── HELPERS ──
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function isTimeMode() {
+  return !settings.mode.endsWith('w');
+}
+
+function getModeSeconds() {
+  return parseInt(settings.mode);
+}
+
+function getModeWords() {
+  return parseInt(settings.mode);
+}
+
+function getFilteredWords() {
+  let pool = WORDS.filter(w => w.d === settings.difficulty);
+  if (settings.category !== 'all') {
+    pool = pool.filter(w => w.c === settings.category);
+  }
+  return pool;
+}
+
+// ── GAME INIT ──
+function initGame() {
+  // Stop any running timers
+  clearInterval(state.timerInterval);
+  clearInterval(state.wpmInterval);
+
+  // Reset state
+  state = {
+    started: false,
+    ended: false,
+    currentWordIndex: 0,
+    words: [],
+    correctChars: 0,
+    totalChars: 0,
+    totalKeystrokes: 0,
+    correctKeystrokes: 0,
+    wpmSamples: [],
+    startTime: null,
+    timerInterval: null,
+    wpmInterval: null,
+    timeLeft: isTimeMode() ? getModeSeconds() : 0,
+    categoryErrors: { drugs: 0, conditions: 0, anatomy: 0, imaging: 0, procedures: 0, labs: 0 },
+    lineHeight: 0,
+    firstLineTop: 0,
+    scrollOffset: 0
+  };
+
+  // Hide results, show game
+  $results.classList.remove('show');
+  $typingArea.style.display = '';
+  $liveStats.style.display = '';
+  $restartHint.style.display = '';
+  $toolbar.style.display = '';
+
+  // Build word pool
+  let pool = getFilteredWords();
+  if (pool.length === 0) pool = WORDS.filter(w => w.d === settings.difficulty);
+  const shuffled = shuffle(pool);
+
+  // Determine how many words to render
+  const totalNeeded = isTimeMode() ? 150 : getModeWords();
+  const wordList = [];
+  while (wordList.length < totalNeeded) {
+    const batch = shuffle(pool);
+    for (const w of batch) {
+      wordList.push({ word: w.w, category: w.c, difficulty: w.d, input: '', correct: null });
+      if (wordList.length >= totalNeeded) break;
+    }
+  }
+  state.words = wordList;
+
+  // Render words
+  renderWords();
+
+  // Update timer display
+  if (isTimeMode()) {
+    $timerLabel.textContent = 'time';
+    $liveTimer.textContent = getModeSeconds();
+    $liveTimer.classList.remove('timer-warn');
+  } else {
+    $timerLabel.textContent = 'words';
+    $liveTimer.textContent = `0 / ${getModeWords()}`;
+  }
+
+  $liveWpm.textContent = '0';
+  $liveAcc.textContent = '100%';
+
+  // Focus input
+  $input.value = '';
+  $input.focus();
+  $typingArea.classList.remove('blur');
+
+  // Position cursor
+  requestAnimationFrame(() => updateCursor());
+}
+
+function renderWords() {
+  $words.innerHTML = '';
+  $words.style.top = '0px';
+  state.scrollOffset = 0;
+  state.wordLines = [];  // which line each word is on
+  state.lineHeight = 0;
+
+  state.words.forEach((w, wi) => {
+    const wordEl = document.createElement('div');
+    wordEl.className = 'word';
+    wordEl.dataset.index = wi;
+
+    w.word.split('').forEach((ch, ci) => {
+      const span = document.createElement('span');
+      span.className = 'letter';
+      span.textContent = ch;
+      span.dataset.index = ci;
+      wordEl.appendChild(span);
+    });
+
+    $words.appendChild(wordEl);
+  });
+
+  // After DOM render, pre-compute each word's line number from offsetTop
+  recomputeWordLines();
+}
+
+// ── CURSOR ──
+function updateCursor() {
+  const wordEl = $words.querySelector(`.word[data-index="${state.currentWordIndex}"]`);
+  if (!wordEl) return;
+
+  const currentInput = state.words[state.currentWordIndex].input;
+  const letters = wordEl.querySelectorAll('.letter');
+  const areaRect = $typingArea.getBoundingClientRect();
+
+  if (currentInput.length < letters.length) {
+    const rect = letters[currentInput.length].getBoundingClientRect();
+    $cursor.style.left = (rect.left - areaRect.left) + 'px';
+    $cursor.style.top = (rect.top - areaRect.top) + 'px';
+    $cursor.style.height = rect.height + 'px';
+  } else {
+    const lastLetter = wordEl.querySelector('.letter:last-child');
+    if (lastLetter) {
+      const rect = lastLetter.getBoundingClientRect();
+      $cursor.style.left = (rect.right - areaRect.left) + 'px';
+      $cursor.style.top = (rect.top - areaRect.top) + 'px';
+      $cursor.style.height = rect.height + 'px';
+    }
+  }
+}
+
+// ── SCROLLING ──
+function handleScroll() {
+  const wi = state.currentWordIndex;
+  if (!state.wordLines || state.wordLines[wi] === undefined) return;
+
+  const line = state.wordLines[wi];
+  const lineH = state.lineHeight || 49;
+
+  // Keep the active word on visual line 2 (middle of 3 visible lines).
+  // Scroll starts when the word is on absolute line 3+ (0-indexed line 2+).
+  if (line >= 2) {
+    const targetScroll = (line - 1) * lineH;
+    if (targetScroll !== state.scrollOffset) {
+      state.scrollOffset = targetScroll;
+      $words.style.top = -state.scrollOffset + 'px';
+    }
+  }
+}
+
+// Cursor update that doesn't depend on getBoundingClientRect during transitions
+function updateCursorDirect() {
+  const wordEl = $words.querySelector(`.word[data-index="${state.currentWordIndex}"]`);
+  if (!wordEl) return;
+
+  const currentInput = state.words[state.currentWordIndex].input;
+  const letters = wordEl.querySelectorAll('.letter');
+  const padX = 24; // typing-area padding-left
+  const padY = 20; // typing-area padding-top
+
+  if (currentInput.length < letters.length) {
+    const target = letters[currentInput.length];
+    $cursor.style.left = (wordEl.offsetLeft + target.offsetLeft + padX) + 'px';
+    $cursor.style.top = (wordEl.offsetTop - state.scrollOffset + padY) + 'px';
+    $cursor.style.height = (state.lineHeight - 10) + 'px'; // word height without gap
+  } else {
+    const lastLetter = wordEl.querySelector('.letter:last-child');
+    if (lastLetter) {
+      $cursor.style.left = (wordEl.offsetLeft + lastLetter.offsetLeft + lastLetter.offsetWidth + padX) + 'px';
+      $cursor.style.top = (wordEl.offsetTop - state.scrollOffset + padY) + 'px';
+      $cursor.style.height = (state.lineHeight - 10) + 'px';
+    }
+  }
+}
+
+// ── TYPING LOGIC ──
+$input.addEventListener('input', (e) => {
+  if (state.ended) return;
+
+  // Start timer on first keystroke
+  if (!state.started) {
+    state.started = true;
+    state.startTime = Date.now();
+    startTimer();
+    startWpmSampling();
+    $cursor.classList.add('typing');
+  }
+
+  const val = $input.value;
+  const currentWord = state.words[state.currentWordIndex];
+
+  // Handle space — submit word
+  if (val.endsWith(' ')) {
+    const typed = val.trimEnd();
+    currentWord.input = typed;
+    currentWord.correct = typed === currentWord.word;
+
+    // Count chars
+    const wordLetters = currentWord.word;
+    for (let i = 0; i < Math.max(typed.length, wordLetters.length); i++) {
+      state.totalChars++;
+      if (i < typed.length && i < wordLetters.length && typed[i] === wordLetters[i]) {
+        state.correctChars++;
+      }
+    }
+
+    // Track category errors
+    if (!currentWord.correct) {
+      const wordEl = $words.querySelector(`.word[data-index="${state.currentWordIndex}"]`);
+      if (wordEl) wordEl.classList.add('incorrect-word');
+      // Count per-character errors for this word
+      const w = currentWord.word;
+      const t = typed;
+      let wordErrors = 0;
+      for (let i = 0; i < Math.max(w.length, t.length); i++) {
+        if (i >= t.length || i >= w.length || t[i] !== w[i]) wordErrors++;
+      }
+      state.categoryErrors[currentWord.category] = (state.categoryErrors[currentWord.category] || 0) + wordErrors;
+    }
+
+    // Advance
+    state.currentWordIndex++;
+    $input.value = '';
+
+    // Word mode: check if done
+    if (!isTimeMode() && state.currentWordIndex >= getModeWords()) {
+      endTest();
+      return;
+    }
+
+    // Append more words if needed
+    if (state.currentWordIndex > state.words.length - 20 && isTimeMode()) {
+      appendWords(40);
+    }
+
+    handleScroll();
+    updateLetterColors();
+    updateCursorDirect();
+    updateLiveStats();
+    return;
+  }
+
+  currentWord.input = val;
+
+  // Track keystrokes
+  state.totalKeystrokes++;
+  const ci = val.length - 1;
+  if (ci >= 0 && ci < currentWord.word.length && val[ci] === currentWord.word[ci]) {
+    state.correctKeystrokes++;
+  }
+
+  updateLetterColors();
+  updateCursor();
+  updateLiveStats();
+});
+
+$input.addEventListener('keydown', (e) => {
+  // Caps lock detection
+  if (e.getModifierState && e.getModifierState('CapsLock')) {
+    $capsWarn.classList.add('show');
+  } else {
+    $capsWarn.classList.remove('show');
+  }
+
+  if (e.key === 'Tab' || e.key === 'Escape') {
+    e.preventDefault();
+    initGame();
+    return;
+  }
+
+  if (e.key === 'Backspace' && $input.value === '' && state.currentWordIndex > 0) {
+    e.preventDefault();
+    // Go back to previous word
+    state.currentWordIndex--;
+    const prevWord = state.words[state.currentWordIndex];
+    $input.value = prevWord.input;
+    // Remove incorrect-word class
+    const wordEl = $words.querySelector(`.word[data-index="${state.currentWordIndex}"]`);
+    if (wordEl) wordEl.classList.remove('incorrect-word');
+    prevWord.correct = null;
+    updateLetterColors();
+    updateCursorDirect();
+  }
+});
+
+function updateLetterColors() {
+  // Update current word
+  const wi = state.currentWordIndex;
+  const currentWord = state.words[wi];
+  const wordEl = $words.querySelector(`.word[data-index="${wi}"]`);
+  if (!wordEl) return;
+
+  const letters = wordEl.querySelectorAll('.letter:not(.extra)');
+  const input = currentWord.input;
+
+  // Remove old extras
+  wordEl.querySelectorAll('.letter.extra').forEach(el => el.remove());
+
+  letters.forEach((span, i) => {
+    span.className = 'letter';
+    if (i < input.length) {
+      if (input[i] === span.textContent) {
+        span.classList.add('correct');
+      } else {
+        span.classList.add('incorrect');
+      }
+    }
+  });
+
+  // Extra characters beyond word length
+  if (input.length > letters.length) {
+    for (let i = letters.length; i < input.length; i++) {
+      const extra = document.createElement('span');
+      extra.className = 'letter extra';
+      extra.textContent = input[i];
+      wordEl.appendChild(extra);
+    }
+  }
+}
+
+function appendWords(count) {
+  let pool = getFilteredWords();
+  if (pool.length === 0) pool = WORDS.filter(w => w.d === settings.difficulty);
+  const shuffled = shuffle(pool);
+
+  for (let i = 0; i < count && i < shuffled.length; i++) {
+    const w = shuffled[i];
+    const wi = state.words.length;
+    state.words.push({ word: w.w, category: w.c, difficulty: w.d, input: '', correct: null });
+
+    const wordEl = document.createElement('div');
+    wordEl.className = 'word';
+    wordEl.dataset.index = wi;
+
+    w.w.split('').forEach((ch, ci) => {
+      const span = document.createElement('span');
+      span.className = 'letter';
+      span.textContent = ch;
+      span.dataset.index = ci;
+      wordEl.appendChild(span);
+    });
+
+    $words.appendChild(wordEl);
+  }
+
+  // Recompute line numbers for all words after appending
+  recomputeWordLines();
+}
+
+function recomputeWordLines() {
+  const allWordEls = $words.querySelectorAll('.word');
+  let prevTop = -1;
+  let lineNum = 0;
+  state.wordLines = [];
+  allWordEls.forEach((el, i) => {
+    const top = el.offsetTop;
+    if (i === 0) {
+      prevTop = top;
+      state.lineHeight = el.offsetHeight + 10;
+    } else if (top > prevTop + 5) {
+      lineNum++;
+      prevTop = top;
+    }
+    state.wordLines[i] = lineNum;
+  });
+}
+
+// ── TIMER ──
+function startTimer() {
+  if (isTimeMode()) {
+    state.timeLeft = getModeSeconds();
+    state.timerInterval = setInterval(() => {
+      const elapsed = (Date.now() - state.startTime) / 1000;
+      state.timeLeft = Math.max(0, getModeSeconds() - elapsed);
+
+      if (state.timeLeft <= 0) {
+        state.timeLeft = 0;
+        $liveTimer.textContent = '0';
+        endTest();
+        return;
+      }
+
+      $liveTimer.textContent = Math.ceil(state.timeLeft);
+      if (state.timeLeft <= 5) {
+        $liveTimer.classList.add('timer-warn');
+      } else {
+        $liveTimer.classList.remove('timer-warn');
+      }
+    }, 100);
+  }
+}
+
+function startWpmSampling() {
+  state.wpmInterval = setInterval(() => {
+    if (state.ended) return;
+    const elapsed = (Date.now() - state.startTime) / 60000;
+    if (elapsed <= 0) return;
+    const wpm = Math.round((state.correctChars / 5) / elapsed);
+    state.wpmSamples.push(wpm);
+  }, 1000);
+}
+
+// ── WPM / ACCURACY ──
+function updateLiveStats() {
+  if (!state.started) return;
+
+  const elapsed = (Date.now() - state.startTime) / 60000;
+  if (elapsed > 0) {
+    // Count chars from completed words + current word correct chars
+    let correctChars = 0;
+    for (let i = 0; i < state.currentWordIndex; i++) {
+      const w = state.words[i];
+      if (w.correct) correctChars += w.word.length + 1; // +1 for space
+    }
+    const wpm = Math.round((correctChars / 5) / elapsed);
+    $liveWpm.textContent = Math.max(0, wpm);
+  }
+
+  // Accuracy
+  if (state.totalKeystrokes > 0) {
+    const acc = Math.round((state.correctKeystrokes / state.totalKeystrokes) * 100);
+    $liveAcc.textContent = acc + '%';
+  }
+
+  // Word counter for word mode
+  if (!isTimeMode()) {
+    $liveTimer.textContent = `${state.currentWordIndex} / ${getModeWords()}`;
+  }
+}
+
+// ── RESULTS ──
+function endTest() {
+  state.ended = true;
+  clearInterval(state.timerInterval);
+  clearInterval(state.wpmInterval);
+  $cursor.classList.remove('typing');
+
+  const elapsed = (Date.now() - state.startTime) / 60000; // minutes
+
+  // Final WPM (net)
+  let correctChars = 0;
+  let totalTypedChars = 0;
+  for (let i = 0; i < state.currentWordIndex; i++) {
+    const w = state.words[i];
+    totalTypedChars += w.input.length + 1;
+    if (w.correct) correctChars += w.word.length + 1;
+  }
+
+  const wpm = elapsed > 0 ? Math.round((correctChars / 5) / elapsed) : 0;
+  const rawWpm = elapsed > 0 ? Math.round((totalTypedChars / 5) / elapsed) : 0;
+
+  // Accuracy
+  const acc = state.totalKeystrokes > 0 ? Math.round((state.correctKeystrokes / state.totalKeystrokes) * 100) : 100;
+
+  // Consistency
+  let consistency = 100;
+  if (state.wpmSamples.length > 1) {
+    const mean = state.wpmSamples.reduce((a, b) => a + b, 0) / state.wpmSamples.length;
+    if (mean > 0) {
+      const variance = state.wpmSamples.reduce((sum, v) => sum + Math.pow(v - mean, 2), 0) / state.wpmSamples.length;
+      const stdDev = Math.sqrt(variance);
+      const cv = (stdDev / mean) * 100;
+      consistency = Math.max(0, Math.min(100, Math.round(100 - cv)));
+    }
+  }
+
+  // Display results
+  $typingArea.style.display = 'none';
+  $liveStats.style.display = 'none';
+  $restartHint.style.display = 'none';
+  $toolbar.style.display = 'none';
+  $results.classList.add('show');
+
+  $resultWpm.textContent = wpm;
+  $resultRaw.textContent = `raw: ${rawWpm} wpm`;
+  $resultAcc.textContent = acc + '%';
+  $resultConsistency.textContent = consistency + '%';
+
+  if (isTimeMode()) {
+    $resultTime.textContent = getModeSeconds() + 's';
+  } else {
+    $resultTime.textContent = getModeWords() + ' words';
+  }
+
+  const diffLabels = { ms1: 'MS1', ms3: 'MS3', attending: 'Attending' };
+  $resultDifficulty.textContent = diffLabels[settings.difficulty];
+
+  // Personal best
+  checkPersonalBest(wpm);
+
+  // Chart
+  renderChart();
+
+  // Category breakdown
+  renderCategoryBreakdown();
+}
+
+// ── CHART ──
+function renderChart() {
+  const ctx = document.getElementById('wpm-chart').getContext('2d');
+
+  if (wpmChart) wpmChart.destroy();
+
+  const labels = state.wpmSamples.map((_, i) => {
+    if (isTimeMode()) return (i + 1) + 's';
+    return (i + 1) * 10 + 'w';
+  });
+
+  wpmChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'WPM',
+        data: state.wpmSamples,
+        borderColor: '#00e887',
+        backgroundColor: 'rgba(0, 232, 135, 0.1)',
+        borderWidth: 2,
+        fill: true,
+        tension: 0.3,
+        pointRadius: 2,
+        pointBackgroundColor: '#00e887'
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255,255,255,0.03)' },
+          ticks: { color: '#3a4060', font: { family: 'JetBrains Mono', size: 10 } }
+        },
+        y: {
+          grid: { color: 'rgba(255,255,255,0.03)' },
+          ticks: { color: '#3a4060', font: { family: 'JetBrains Mono', size: 10 } },
+          beginAtZero: true
+        }
+      }
+    }
+  });
+}
+
+// ── CATEGORY BREAKDOWN ──
+function renderCategoryBreakdown() {
+  const cats = ['drugs', 'conditions', 'anatomy', 'imaging', 'procedures', 'labs'];
+  const errors = cats.map(c => ({ name: c, errors: state.categoryErrors[c] || 0 }));
+
+  const maxErrors = Math.max(...errors.map(e => e.errors));
+  const hasErrors = maxErrors > 0;
+  // Check if tied for worst
+  const worstCount = errors.filter(e => e.errors === maxErrors).length;
+  const highlightWorst = hasErrors && worstCount < errors.length;
+
+  $catChips.innerHTML = errors.map(e => {
+    const isWorst = highlightWorst && e.errors === maxErrors;
+    const label = e.name.charAt(0).toUpperCase() + e.name.slice(1);
+    return `<div class="cat-chip ${isWorst ? 'worst' : ''}">${label} — ${e.errors} error${e.errors !== 1 ? 's' : ''}</div>`;
+  }).join('');
+}
+
+// ── PERSONAL BEST ──
+function loadPB() {
+  try {
+    const data = JSON.parse(localStorage.getItem('niktype_pb'));
+    if (data && data.wpm) {
+      $pbValue.textContent = data.wpm + ' wpm';
+      return data;
+    }
+  } catch (e) {}
+  $pbValue.textContent = '--';
+  return null;
+}
+
+function checkPersonalBest(wpm) {
+  const pb = loadPB();
+  if (!pb || wpm > pb.wpm) {
+    const data = { wpm, mode: settings.mode, difficulty: settings.difficulty };
+    localStorage.setItem('niktype_pb', JSON.stringify(data));
+    $pbValue.textContent = wpm + ' wpm';
+    $newBest.classList.add('show');
+  } else {
+    $newBest.classList.remove('show');
+  }
+}
+
+// ── KEYBOARD SHORTCUTS (global) ──
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    initGame();
+  }
+
+  // Caps lock
+  if (e.getModifierState && e.getModifierState('CapsLock')) {
+    $capsWarn.classList.add('show');
+  } else {
+    $capsWarn.classList.remove('show');
+  }
+});
+
+// ── FOCUS MANAGEMENT ──
+$typingArea.addEventListener('click', () => {
+  $input.focus();
+  $typingArea.classList.remove('blur');
+});
+
+$input.addEventListener('focus', () => {
+  $typingArea.classList.remove('blur');
+});
+
+$input.addEventListener('blur', () => {
+  if (!state.ended) $typingArea.classList.add('blur');
+});
+
+// ── RESULT ACTIONS ──
+document.getElementById('btn-restart').addEventListener('click', () => initGame());
+document.getElementById('btn-settings').addEventListener('click', () => initGame());
+
+// ── BOOT ──
+// Re-sync cursor after scroll transitions finish
+$words.addEventListener('transitionend', () => updateCursor());
+
+loadPB();
+initGame();
+</script>
+</body>
+</html>
